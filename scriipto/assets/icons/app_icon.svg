@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Water/Surf theme with silver, orange, and black - smooth color blending -->
+  
+  <defs>
+    <!-- Silver gradient with smooth transitions -->
+    <linearGradient id="silverGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#e8e8e8;stop-opacity:1" />
+      <stop offset="30%" style="stop-color:#c0c0c0;stop-opacity:1" />
+      <stop offset="60%" style="stop-color:#a0a0a0;stop-opacity:0.9" />
+      <stop offset="100%" style="stop-color:#808080;stop-opacity:0.8" />
+    </linearGradient>
+    
+    <!-- Orange gradient with smooth fade -->
+    <linearGradient id="orangeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#ffaa44;stop-opacity:1" />
+      <stop offset="40%" style="stop-color:#ff8c00;stop-opacity:0.95" />
+      <stop offset="70%" style="stop-color:#ff6b00;stop-opacity:0.85" />
+      <stop offset="100%" style="stop-color:#cc5500;stop-opacity:0.7" />
+    </linearGradient>
+    
+    <!-- Silver to orange blend -->
+    <linearGradient id="silverOrangeBlend" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#e8e8e8;stop-opacity:1" />
+      <stop offset="30%" style="stop-color:#d4c0a0;stop-opacity:0.95" />
+      <stop offset="60%" style="stop-color:#c0a080;stop-opacity:0.9" />
+      <stop offset="100%" style="stop-color:#ff8c00;stop-opacity:0.8" />
+    </linearGradient>
+    
+    <!-- Orange to black blend -->
+    <radialGradient id="orangeBlackBlend" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" style="stop-color:#ff8c00;stop-opacity:1" />
+      <stop offset="40%" style="stop-color:#cc6600;stop-opacity:0.8" />
+      <stop offset="70%" style="stop-color:#663300;stop-opacity:0.6" />
+      <stop offset="100%" style="stop-color:#000000;stop-opacity:0.9" />
+    </radialGradient>
+    
+    <!-- Silver to black blend -->
+    <linearGradient id="silverBlackBlend" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#e8e8e8;stop-opacity:1" />
+      <stop offset="25%" style="stop-color:#b0b0b0;stop-opacity:0.9" />
+      <stop offset="50%" style="stop-color:#808080;stop-opacity:0.7" />
+      <stop offset="75%" style="stop-color:#404040;stop-opacity:0.5" />
+      <stop offset="100%" style="stop-color:#000000;stop-opacity:0.8" />
+    </linearGradient>
+  </defs>
+  
+  <!-- Black background with subtle gradient -->
+  <rect width="256" height="256" rx="32" fill="#000000"/>
+  <rect width="256" height="256" rx="32" fill="url(#orangeBlackBlend)" opacity="0.3"/>
+  
+  <!-- Abstract wave layers - silver fading to black -->
+  <path d="M 0 180 
+           Q 40 160, 80 180
+           T 160 180
+           T 240 180
+           L 256 180
+           L 256 256
+           L 0 256 Z" 
+        fill="url(#silverBlackBlend)" 
+        opacity="0.85"/>
+  
+  <path d="M 0 200 
+           Q 60 175, 120 200
+           T 240 200
+           L 256 200
+           L 256 256
+           L 0 256 Z" 
+        fill="url(#silverGrad)" 
+        opacity="0.7"/>
+  
+  <path d="M 0 220 
+           Q 50 200, 100 220
+           T 200 220
+           L 256 220
+           L 256 256
+           L 0 256 Z" 
+        fill="url(#silverBlackBlend)" 
+        opacity="0.5"/>
+  
+  <!-- Abstract surfboard shape - orange fading to silver -->
+  <ellipse cx="180" cy="140" rx="80" ry="20" 
+           fill="url(#silverOrangeBlend)" 
+           opacity="0.9" 
+           transform="rotate(-15 180 140)"/>
+  
+  <!-- Orange accent shapes (sun/reflection) - fading to silver -->
+  <circle cx="220" cy="50" r="30" 
+          fill="url(#orangeGrad)" 
+          opacity="0.8"/>
+  <circle cx="220" cy="50" r="25" 
+          fill="url(#silverOrangeBlend)" 
+          opacity="0.6"/>
+  
+  <ellipse cx="100" cy="180" rx="40" ry="15" 
+           fill="url(#silverOrangeBlend)" 
+           opacity="0.7" 
+           transform="rotate(25 100 180)"/>
+  
+  <!-- Abstract surf line - orange fading to black -->
+  <path d="M 40 120 
+           L 100 100
+           L 160 110
+           L 220 95" 
+        stroke="url(#orangeBlackBlend)" 
+        stroke-width="6" 
+        fill="none" 
+        stroke-linecap="round"/>
+  
+  <!-- Silver highlights/foam - blending with orange -->
+  <ellipse cx="70" cy="170" rx="15" ry="8" 
+           fill="url(#silverOrangeBlend)" 
+           opacity="0.9"/>
+  <ellipse cx="150" cy="190" rx="20" ry="10" 
+           fill="url(#silverGrad)" 
+           opacity="0.8"/>
+  <ellipse cx="190" cy="160" rx="12" ry="6" 
+           fill="url(#silverOrangeBlend)" 
+           opacity="0.75"/>
+  
+  <!-- Additional blending elements -->
+  <ellipse cx="50" cy="130" rx="30" ry="20" 
+           fill="url(#orangeBlackBlend)" 
+           opacity="0.4" 
+           transform="rotate(-20 50 130)"/>
+  
+  <ellipse cx="170" cy="110" rx="25" ry="18" 
+           fill="url(#silverOrangeBlend)" 
+           opacity="0.5" 
+           transform="rotate(10 170 110)"/>
+</svg>
