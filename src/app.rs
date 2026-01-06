@@ -63,19 +63,19 @@ impl ThemeColors {
     pub fn abys() -> Self {
         // Abys theme: Deep dark blue/purple tones inspired by ocean depths
         Self {
-            background: rgb(0x0a0e27),          // Very dark blue-black
-            panel_background: rgb(0x141b2d),    // Dark blue-gray
-            tab_background: rgb(0x1a2332),      // Slightly lighter dark blue
-            border: rgb(0x2d3a4f),              // Muted blue-gray border
-            active_accent: rgb(0x5b8def),       // Bright blue accent
-            text_active: rgb(0xe8f4f8),         // Light blue-white text
-            text_normal: rgb(0xb8c5d1),         // Muted blue-gray text
-            text_inactive: rgb(0x6b7a8a),       // Darker blue-gray
-            hover_background: rgb(0x1e2a3f),    // Dark blue hover
-            divider_default: rgb(0x2d3a4f),     // Same as border
-            divider_drag: rgb(0x5b8def),        // Bright blue on drag
-            terminal_background: rgb(0x050811), // Very dark terminal
-            terminal_text: rgb(0x7dd3fc),       // Cyan terminal text
+            background: rgb(0x000c18),          // Very dark blue-black
+            panel_background: rgb(0x1a1a2e),    // Dark purple-blue surface
+            tab_background: rgb(0x2a2a40),      // Slightly lighter dark purple
+            border: rgb(0x3a3a5a),              // Muted purple-gray border
+            active_accent: rgb(0x5a189a),       // Deep purple accent
+            text_active: rgb(0xe0e0ff),         // Light blue-white text
+            text_normal: rgb(0x8a8a9a),         // Muted purple-gray text
+            text_inactive: rgb(0x6b6b7a),       // Darker purple-gray
+            hover_background: rgb(0x252540),    // Dark purple hover
+            divider_default: rgb(0x3a3a5a),     // Same as border
+            divider_drag: rgb(0x5a189a),        // Deep purple on drag
+            terminal_background: rgb(0x000810), // Very dark terminal
+            terminal_text: rgb(0xe0e0ff),       // Light blue-white terminal text
         }
     }
 
