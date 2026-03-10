@@ -288,6 +288,30 @@ impl IDEApplication {
     }
 }
 
+/// Creates an IDEApplication with default state for testing purposes.
+/// Avoids loading from disk so tests are deterministic.
+#[cfg(test)]
+impl IDEApplication {
+    pub fn new_for_test() -> Self {
+        let app_state = AppState::default();
+        let theme = app_state.theme;
+        Self {
+            selected_left_tab: app_state.panel_state.selected_left_tab,
+            selected_main_tab: app_state.panel_state.selected_main_tab,
+            selected_bottom_tab: app_state.panel_state.selected_bottom_tab,
+            left_panel_width: app_state.panel_state.left_panel_width,
+            bottom_panel_height: app_state.panel_state.bottom_panel_height,
+            is_dragging_left_divider: false,
+            is_dragging_bottom_divider: false,
+            drag_start_x: None,
+            drag_start_y: None,
+            open_tabs: app_state.open_tabs.clone(),
+            app_state,
+            cached_theme_colors: Arc::new(Self::get_theme_colors_for_theme(theme)),
+        }
+    }
+}
+
 impl Render for IDEApplication {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = self.get_theme_colors();
@@ -368,4 +392,223 @@ impl Render for IDEApplication {
             )
             .child(StatusBar::new(self).render())
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::state::Theme;
+
+    // ── IDEApplication unit tests (no GPUI context needed) ──
+
+    #[test]
+    fn test_app_creates_with_defaults() {
+        let app = IDEApplication::new_for_test();
+        assert_eq!(app.selected_left_tab, 0);
+        assert_eq!(app.selected_main_tab, 0);
+        assert_eq!(app.selected_bottom_tab, 0);
+        assert_eq!(app.left_panel_width, 300.0);
+        assert_eq!(app.bottom_panel_height, 200.0);
+        assert!(!app.is_dragging_left_divider);
+        assert!(!app.is_dragging_bottom_divider);
+        assert_eq!(app.open_tabs.len(), 3);
+    }
+
+    #[test]
+    fn test_theme_switching_updates_colors() {
+        let mut app = IDEApplication::new_for_test();
+
+        // Default is Gruvbox
+        let gruvbox_bg = app.get_theme_colors().background;
+
+        app.set_theme(Theme::Dark);
+        let dark_colors = app.get_theme_colors();
+        assert_eq!(dark_colors.background, ThemeColors::dark().background);
+
+        app.set_theme(Theme::Light);
+        let light_colors = app.get_theme_colors();
+        assert_eq!(light_colors.background, ThemeColors::light().background);
+
+        app.set_theme(Theme::Abys);
+        let abys_colors = app.get_theme_colors();
+        assert_eq!(abys_colors.background, ThemeColors::abys().background);
+
+        app.set_theme(Theme::Gruvbox);
+        let restored = app.get_theme_colors();
+        assert_eq!(restored.background, gruvbox_bg);
+    }
+
+    #[test]
+    fn test_theme_colors_are_distinct() {
+        let dark = ThemeColors::dark();
+        let light = ThemeColors::light();
+        let abys = ThemeColors::abys();
+        let gruvbox = ThemeColors::gruvbox();
+
+        // Each theme should have a unique background
+        assert_ne!(dark.background, light.background);
+        assert_ne!(dark.background, abys.background);
+        assert_ne!(dark.background, gruvbox.background);
+        assert_ne!(light.background, abys.background);
+    }
+
+    #[test]
+    fn test_theme_colors_arc_sharing() {
+        let app = IDEApplication::new_for_test();
+        let colors1 = app.get_theme_colors();
+        let colors2 = app.get_theme_colors();
+        // Should be the same Arc instance (pointer equality)
+        assert!(Arc::ptr_eq(&colors1, &colors2));
+    }
+
+    #[test]
+    fn test_theme_switch_creates_new_arc() {
+        let mut app = IDEApplication::new_for_test();
+        let before = app.get_theme_colors();
+        app.set_theme(Theme::Dark);
+        let after = app.get_theme_colors();
+        // Different Arc after theme change
+        assert!(!Arc::ptr_eq(&before, &after));
+    }
+
+    // ── Left panel drag tests ──
+
+    #[test]
+    fn test_left_panel_drag_basic() {
+        let mut app = IDEApplication::new_for_test();
+        assert_eq!(app.left_panel_width, 300.0);
+
+        app.start_left_divider_drag(300.0);
+        assert!(app.is_dragging_left_divider);
+        assert_eq!(app.drag_start_x, Some(300.0));
+
+        // Drag right by 50px
+        app.update_left_panel_width(350.0);
+        assert_eq!(app.left_panel_width, 350.0);
+
+        app.stop_dragging();
+        assert!(!app.is_dragging_left_divider);
+        assert_eq!(app.drag_start_x, None);
+    }
+
+    #[test]
+    fn test_left_panel_min_constraint() {
+        let mut app = IDEApplication::new_for_test();
+        app.left_panel_width = 160.0;
+        app.start_left_divider_drag(160.0);
+
+        // Try to drag below minimum (150)
+        app.update_left_panel_width(100.0); // -60px delta
+        assert_eq!(app.left_panel_width, 150.0); // Clamped to min
+    }
+
+    #[test]
+    fn test_left_panel_max_constraint() {
+        let mut app = IDEApplication::new_for_test();
+        app.left_panel_width = 790.0;
+        app.start_left_divider_drag(790.0);
+
+        // Try to drag above maximum (800)
+        app.update_left_panel_width(850.0); // +60px delta
+        assert_eq!(app.left_panel_width, 800.0); // Clamped to max
+    }
+
+    #[test]
+    fn test_left_panel_no_update_when_not_dragging() {
+        let mut app = IDEApplication::new_for_test();
+        let original = app.left_panel_width;
+        // Don't start drag, just try to update
+        app.update_left_panel_width(500.0);
+        assert_eq!(app.left_panel_width, original); // Unchanged
+    }
+
+    // ── Bottom panel drag tests ──
+
+    #[test]
+    fn test_bottom_panel_drag_basic() {
+        let mut app = IDEApplication::new_for_test();
+        assert_eq!(app.bottom_panel_height, 200.0);
+
+        app.start_bottom_divider_drag(400.0);
+        assert!(app.is_dragging_bottom_divider);
+
+        // Drag up by 50px (y decreases → height increases)
+        app.update_bottom_panel_height(350.0);
+        assert_eq!(app.bottom_panel_height, 250.0);
+
+        app.stop_dragging();
+        assert!(!app.is_dragging_bottom_divider);
+    }
+
+    #[test]
+    fn test_bottom_panel_min_constraint() {
+        let mut app = IDEApplication::new_for_test();
+        app.bottom_panel_height = 90.0;
+        app.start_bottom_divider_drag(300.0);
+
+        // Drag down (y increases → height decreases)
+        app.update_bottom_panel_height(330.0); // -30px delta on height
+        assert_eq!(app.bottom_panel_height, 80.0); // Clamped to min
+    }
+
+    #[test]
+    fn test_bottom_panel_max_constraint() {
+        let mut app = IDEApplication::new_for_test();
+        app.bottom_panel_height = 490.0;
+        app.start_bottom_divider_drag(200.0);
+
+        // Drag up (y decreases → height increases)
+        app.update_bottom_panel_height(140.0); // +60px delta on height
+        assert_eq!(app.bottom_panel_height, 500.0); // Clamped to max
+    }
+
+    #[test]
+    fn test_bottom_panel_no_update_when_not_dragging() {
+        let mut app = IDEApplication::new_for_test();
+        let original = app.bottom_panel_height;
+        app.update_bottom_panel_height(100.0);
+        assert_eq!(app.bottom_panel_height, original);
+    }
+
+    // ── State sync tests ──
+
+    #[test]
+    fn test_update_app_state_syncs() {
+        let mut app = IDEApplication::new_for_test();
+        app.selected_left_tab = 2;
+        app.selected_main_tab = 1;
+        app.selected_bottom_tab = 2;
+        app.left_panel_width = 400.0;
+        app.bottom_panel_height = 150.0;
+
+        app.update_app_state();
+
+        assert_eq!(app.app_state.panel_state.selected_left_tab, 2);
+        assert_eq!(app.app_state.panel_state.selected_main_tab, 1);
+        assert_eq!(app.app_state.panel_state.selected_bottom_tab, 2);
+        assert_eq!(app.app_state.panel_state.left_panel_width, 400.0);
+        assert_eq!(app.app_state.panel_state.bottom_panel_height, 150.0);
+    }
+
+    #[test]
+    fn test_window_bounds_getter() {
+        let app = IDEApplication::new_for_test();
+        let (x, y, w, h, maximized) = app.get_window_bounds();
+        assert_eq!(x, 100.0);
+        assert_eq!(y, 100.0);
+        assert_eq!(w, 1200.0);
+        assert_eq!(h, 800.0);
+        assert!(!maximized);
+    }
+
+    // NOTE: GPUI render tests using #[gpui::test] and TestAppContext are not
+    // available on Windows because the `test-support` feature in gpui 0.2.2
+    // unconditionally enables `wayland` + `x11` (Linux-only crates).
+    // These tests should be added once gpui makes test-support platform-aware,
+    // or when we switch to a path dependency on the Zed repo's gpui crate.
+    //
+    // Planned tests (blocked on test-support):
+    // - test_app_renders_without_panic
+    // - test_tab_selection_renders
+    // - test_theme_change_in_window
 }

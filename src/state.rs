@@ -2,7 +2,7 @@ use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
-#[derive(Serialize, Deserialize, Clone, Debug, Copy, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Copy, PartialEq, Eq, Hash)]
 pub enum Theme {
     Dark,
     Light,
@@ -16,7 +16,7 @@ impl Default for Theme {
     }
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct WindowBounds {
     pub x: f32,
     pub y: f32,
@@ -37,7 +37,7 @@ impl Default for WindowBounds {
     }
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct PanelState {
     pub left_panel_width: f32,
     pub bottom_panel_height: f32,
@@ -58,14 +58,14 @@ impl Default for PanelState {
     }
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct TabState {
     pub name: String,
     pub file_path: Option<String>,
     pub is_dirty: bool,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct AppState {
     pub window_bounds: WindowBounds,
     pub panel_state: PanelState,
@@ -187,5 +187,108 @@ impl AppState {
 
     pub fn update_theme(&mut self, theme: Theme) {
         self.theme = theme;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_state_defaults() {
+        let state = AppState::default();
+        assert_eq!(state.theme, Theme::Gruvbox);
+        assert_eq!(state.version, "0.1.0");
+        assert_eq!(state.open_tabs.len(), 3);
+        assert_eq!(state.open_tabs[0].name, "main.rs");
+        assert_eq!(state.open_tabs[1].name, "Cargo.toml");
+        assert_eq!(state.open_tabs[2].name, "README.md");
+        assert!(!state.open_tabs[0].is_dirty);
+
+        let wb = &state.window_bounds;
+        assert_eq!(wb.x, 100.0);
+        assert_eq!(wb.y, 100.0);
+        assert_eq!(wb.width, 1200.0);
+        assert_eq!(wb.height, 800.0);
+        assert!(!wb.is_maximized);
+
+        let ps = &state.panel_state;
+        assert_eq!(ps.left_panel_width, 300.0);
+        assert_eq!(ps.bottom_panel_height, 200.0);
+        assert_eq!(ps.selected_left_tab, 0);
+        assert_eq!(ps.selected_main_tab, 0);
+        assert_eq!(ps.selected_bottom_tab, 0);
+    }
+
+    #[test]
+    fn test_state_serialization_roundtrip() {
+        let original = AppState::default();
+        let json = serde_json::to_string_pretty(&original).unwrap();
+        let deserialized: AppState = serde_json::from_str(&json).unwrap();
+        assert_eq!(original, deserialized);
+    }
+
+    #[test]
+    fn test_state_serialization_with_modifications() {
+        let mut state = AppState::default();
+        state.update_theme(Theme::Abys);
+        state.update_window_bounds(50.0, 75.0, 1920.0, 1080.0, true);
+        state.update_panel_state(400.0, 250.0, 2, 1, 1);
+
+        let json = serde_json::to_string(&state).unwrap();
+        let deserialized: AppState = serde_json::from_str(&json).unwrap();
+        assert_eq!(state, deserialized);
+        assert_eq!(deserialized.theme, Theme::Abys);
+        assert!(deserialized.window_bounds.is_maximized);
+        assert_eq!(deserialized.panel_state.left_panel_width, 400.0);
+    }
+
+    #[test]
+    fn test_state_save_and_load_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("test_state.json");
+
+        let mut state = AppState::default();
+        state.update_theme(Theme::Light);
+
+        // Save
+        let json = serde_json::to_string_pretty(&state).unwrap();
+        std::fs::write(&path, &json).unwrap();
+
+        // Load
+        let loaded_json = std::fs::read_to_string(&path).unwrap();
+        let loaded: AppState = serde_json::from_str(&loaded_json).unwrap();
+        assert_eq!(state, loaded);
+    }
+
+    #[test]
+    fn test_update_window_bounds() {
+        let mut state = AppState::default();
+        state.update_window_bounds(10.0, 20.0, 800.0, 600.0, true);
+        assert_eq!(state.window_bounds.x, 10.0);
+        assert_eq!(state.window_bounds.y, 20.0);
+        assert_eq!(state.window_bounds.width, 800.0);
+        assert_eq!(state.window_bounds.height, 600.0);
+        assert!(state.window_bounds.is_maximized);
+    }
+
+    #[test]
+    fn test_update_panel_state() {
+        let mut state = AppState::default();
+        state.update_panel_state(500.0, 300.0, 3, 2, 1);
+        assert_eq!(state.panel_state.left_panel_width, 500.0);
+        assert_eq!(state.panel_state.bottom_panel_height, 300.0);
+        assert_eq!(state.panel_state.selected_left_tab, 3);
+        assert_eq!(state.panel_state.selected_main_tab, 2);
+        assert_eq!(state.panel_state.selected_bottom_tab, 1);
+    }
+
+    #[test]
+    fn test_all_themes_cycle() {
+        let mut state = AppState::default();
+        for theme in [Theme::Dark, Theme::Light, Theme::Abys, Theme::Gruvbox] {
+            state.update_theme(theme);
+            assert_eq!(state.theme, theme);
+        }
     }
 }
