@@ -58,87 +58,178 @@ Workspace (Entity<Workspace>, implements Render)
 
 ---
 
-## Phase 0: Add UI Test Infrastructure
+## GitHub Pull Request Workflow
+
+Each phase is implemented on its own branch, reviewed via PR, and merged to `main`
+before the next phase begins. **No phase may start until the previous phase's PR is
+approved and merged.**
+
+### Branch naming convention
+
+```
+fix/phase-<N>-<short-description>
+```
+
+Examples:
+- `fix/phase-1-theme-global`
+- `fix/phase-2-statusbar-entity`
+- `fix/phase-9-workspace-entity`
+
+### Workflow for each phase
+
+```
+1. git checkout main && git pull
+2. git checkout -b fix/phase-<N>-<description>
+3. Implement the phase (code + tests)
+4. cargo test --lib                          # All tests must pass
+5. cargo clippy -- -D warnings               # No warnings
+6. cargo fmt -- --check                      # Formatting clean
+7. git add <changed files>
+8. git commit -m "<descriptive message>"
+9. git push -u origin fix/phase-<N>-<description>
+10. gh pr create --title "Phase <N>: <Title>" --body "..."
+11. WAIT for PR approval and CI to pass
+12. Merge PR (squash or merge commit)
+13. Proceed to next phase
+```
+
+### PR template
+
+Each PR body should include:
+
+```markdown
+## Phase <N>: <Title>
+
+### Summary
+- <what was done>
+
+### Tests
+- <N> new tests added
+- All existing tests pass (`cargo test --lib`)
+
+### Checklist
+- [ ] CI passes (check, test, fmt, clippy)
+- [ ] `cargo run` still produces a working window
+- [ ] ARCHITECTURE_MIGRATION_PLAN.md updated with completion status
+- [ ] No regressions in existing functionality
+```
+
+### Phase-to-branch mapping
+
+| Phase | Branch | PR Title |
+|-------|--------|----------|
+| 0 | `fix/phase-0-test-infrastructure` | Phase 0: Add test infrastructure ✅ |
+| 1 | `fix/phase-1-theme-global` | Phase 1: Extract theme into a global |
+| 2 | `fix/phase-2-statusbar-entity` | Phase 2: Convert StatusBar to an entity |
+| 3 | `fix/phase-3-menubar-entity` | Phase 3: Convert MenuBar to an entity |
+| 4 | `fix/phase-4-panel-trait` | Phase 4: Define the Panel trait |
+| 5 | `fix/phase-5-sidebar-panels` | Phase 5: Convert sidebar panels to entities |
+| 6 | `fix/phase-6-sidebar-dock` | Phase 6: Create Sidebar dock entity |
+| 7 | `fix/phase-7-bottom-dock` | Phase 7: Create BottomDock entity |
+| 8 | `fix/phase-8-editor-area` | Phase 8: Create EditorArea entity |
+| 9 | `fix/phase-9-workspace-entity` | Phase 9: Create Workspace entity |
+| 10 | `fix/phase-10-action-system` | Phase 10: Add action system |
+| 11 | `fix/phase-11-persistence-refactor` | Phase 11: Refactor state persistence |
+
+### Gate rules
+
+- **CI must pass** — All 4 jobs (check, test, fmt, clippy) green before merge.
+- **PR approval required** — At least one approval before merge.
+- **No skipping phases** — Each phase builds on the previous. Merging out of order
+  will break the incremental migration.
+- **Plan updated** — Each PR must update `ARCHITECTURE_MIGRATION_PLAN.md` to mark
+  the phase as completed with actual test counts and any findings.
+
+---
+
+## Phase 0: Add UI Test Infrastructure ✅ COMPLETED
+
+> **Branch:** `main` (committed directly) + `fix/add-ci-workflow` (PR #1)
 
 **Goal:** Establish a test harness so every subsequent migration step can be verified.
 
-### Step 0.1: Add test dependencies to Cargo.toml
+**Status:** Completed. 22 unit tests passing. CI workflow added via PR #1.
 
-Add dev-dependencies for testing. GPUI provides `TestAppContext` and `VisualTestContext`
-via the `test-support` feature.
+### Step 0.1: Add test dependencies to Cargo.toml ✅
 
-```toml
-[dev-dependencies]
-gpui = { version = "0.2.2", features = ["test-support"] }
-```
+Added `tempfile = "3"` as dev-dependency.
 
-> **Note:** Check if gpui 0.2.2 (the crates.io release) exposes `test-support`. If not,
-> we may need to vendor gpui from the Zed repo or use a path dependency. This is the
-> first thing to verify.
+> **Finding:** GPUI 0.2.2's `test-support` feature unconditionally enables `wayland` +
+> `x11` (Linux-only crates), so `#[gpui::test]` / `TestAppContext` cannot be used on
+> Windows. Unit tests work fine without it. Render-level tests are deferred until gpui
+> makes `test-support` platform-aware or we switch to a path dependency.
 
-### Step 0.2: Create test utility module
+### Step 0.2: Create test utility module ✅
 
-Create `src/test_helpers.rs` (or `tests/common/mod.rs`) with helpers:
+Added `IDEApplication::new_for_test()` constructor in `app.rs` (behind `#[cfg(test)]`)
+that uses `AppState::default()` instead of loading from disk, ensuring deterministic tests.
 
-```rust
-#[cfg(test)]
-pub mod test_helpers {
-    use gpui::TestAppContext;
+> **Deferred:** A standalone `test_helpers.rs` module is not needed yet since
+> `TestAppContext` is unavailable on Windows. Will be created when render-level
+> tests become possible.
 
-    /// Initialize a minimal test app context with our asset source
-    pub fn init_test(cx: &mut TestAppContext) {
-        // Register any global state, actions, themes needed by tests
-    }
-}
-```
+### Step 0.3: Write smoke tests for the current monolithic app ✅
 
-### Step 0.3: Write smoke tests for the current monolithic app
-
-Before refactoring anything, capture the current behavior:
-
-**File: `src/app.rs` (add test module at bottom)**
+**File: `src/app.rs`** — 15 tests implemented:
 
 | Test | What it verifies |
 |------|-----------------|
-| `test_app_creates_with_defaults` | IDEApplication initializes with default state (4 themes, 3 default tabs, panel widths) |
-| `test_theme_switching` | Calling `set_theme()` updates `cached_theme_colors` correctly for all 4 themes |
-| `test_left_panel_drag_constraints` | Panel width stays within 150..800 during drag |
-| `test_bottom_panel_drag_constraints` | Panel height stays within 80..500 during drag |
-| `test_tab_selection` | Changing `selected_left_tab` renders the correct panel |
-| `test_app_renders_without_panic` | The full `render()` method executes without panicking |
+| `test_app_creates_with_defaults` | IDEApplication initializes with default state |
+| `test_theme_switching_updates_colors` | `set_theme()` updates colors for all 4 themes |
+| `test_theme_colors_are_distinct` | Each theme has a unique background color |
+| `test_theme_colors_arc_sharing` | Same Arc returned without theme change |
+| `test_theme_switch_creates_new_arc` | New Arc created after theme change |
+| `test_left_panel_drag_basic` | Start → move → stop drag cycle |
+| `test_left_panel_min_constraint` | Width clamped at 150px minimum |
+| `test_left_panel_max_constraint` | Width clamped at 800px maximum |
+| `test_left_panel_no_update_when_not_dragging` | Guard against accidental updates |
+| `test_bottom_panel_drag_basic` | Bottom panel drag cycle |
+| `test_bottom_panel_min_constraint` | Height clamped at 80px minimum |
+| `test_bottom_panel_max_constraint` | Height clamped at 500px maximum |
+| `test_bottom_panel_no_update_when_not_dragging` | Guard against accidental updates |
+| `test_update_app_state_syncs` | IDEApplication fields sync to AppState |
+| `test_window_bounds_getter` | Window bounds returned correctly |
 
-**File: `src/state.rs` (add test module at bottom)**
+**File: `src/state.rs`** — 7 tests implemented:
 
 | Test | What it verifies |
 |------|-----------------|
-| `test_state_default` | AppState::default() returns expected values |
+| `test_state_defaults` | AppState::default() returns expected values |
 | `test_state_serialization_roundtrip` | Serialize → Deserialize produces identical state |
-| `test_state_save_and_load` | Save to temp file, load back, verify equality |
+| `test_state_serialization_with_modifications` | Roundtrip after mutations |
+| `test_state_save_and_load_file` | Save to temp file, load back, verify equality |
+| `test_update_window_bounds` | Window bounds mutation works |
+| `test_update_panel_state` | Panel state mutation works |
+| `test_all_themes_cycle` | All 4 themes can be set and retrieved |
 
-### Step 0.4: Write render tests for each UI component
+Added `PartialEq` derives to `WindowBounds`, `PanelState`, `TabState`, `AppState`
+and `Hash` to `Theme` to support test assertions.
 
-Even though components currently borrow `&IDEApplication`, we can test their render
-output by constructing a temporary `IDEApplication` in tests:
+### Step 0.4: Write render tests for each UI component — DEFERRED
 
-| Component | Test file | Tests |
-|-----------|-----------|-------|
-| MenuBar | `src/ui/menu_bar.rs` | Renders 7 menu items; renders window controls |
-| Sidebar | `src/ui/sidebar.rs` | Renders 4 tab icons; shows correct panel for each tab index |
-| MainContent | `src/ui/main_content.rs` | Renders tab bar with open tabs; active tab highlighted |
-| BottomPanel | `src/ui/bottom_panel.rs` | Renders 3 tabs; shows correct content per tab |
-| StatusBar | `src/ui/status_bar.rs` | Renders file info, cursor position, encoding |
+Render-level tests for individual UI components (MenuBar, Sidebar, MainContent,
+BottomPanel, StatusBar) require `TestAppContext` / `VisualTestContext` which are
+blocked by the `test-support` platform issue (see Step 0.1).
 
-### Step 0.5: Verify all tests pass
+These tests will be added when:
+- gpui releases a Windows-compatible `test-support` feature, OR
+- we switch to a path dependency on the Zed repo's gpui crate
+
+### Step 0.5: Verify all tests pass ✅
 
 ```bash
-cargo test
+cargo test --lib    # 22 tests pass
+cargo build         # Normal build succeeds
 ```
 
-Establish this as the baseline. All subsequent steps must keep tests green.
+**Additional:** GitHub Actions CI workflow added (`.github/workflows/ci.yml`)
+running check, test, format, and clippy on `windows-latest`. PR #1.
 
 ---
 
 ## Phase 1: Extract Theme into a Global
+
+> **Branch:** `fix/phase-1-theme-global` | **Depends on:** Phase 0 ✅
 
 **Goal:** Decouple theme from `IDEApplication` so any component can access it.
 
@@ -178,6 +269,8 @@ Replace `app.cached_theme_colors.clone()` with `cx.global::<ThemeState>().colors
 ---
 
 ## Phase 2: Convert StatusBar to an Entity
+
+> **Branch:** `fix/phase-2-statusbar-entity` | **Depends on:** Phase 1
 
 **Goal:** Convert the simplest component first to establish the pattern.
 
@@ -238,6 +331,8 @@ fn test_status_bar_renders(cx: &mut TestAppContext) {
 
 ## Phase 3: Convert MenuBar to an Entity
 
+> **Branch:** `fix/phase-3-menubar-entity` | **Depends on:** Phase 2
+
 **Goal:** Extract menu bar with its window control actions.
 
 ### Step 3.1: Define MenuBar actions
@@ -286,6 +381,8 @@ cx.subscribe(&menu_bar, |workspace, _, event, cx| {
 
 ## Phase 4: Define the Panel Trait
 
+> **Branch:** `fix/phase-4-panel-trait` | **Depends on:** Phase 3
+
 **Goal:** Create a common trait for sidebar and bottom dock panels, following Zed's pattern.
 
 ### Step 4.1: Create `src/panel.rs`
@@ -322,6 +419,8 @@ Create a test helper that verifies any Panel implementation satisfies the contra
 
 ## Phase 5: Convert Sidebar Panels to Entities
 
+> **Branch:** `fix/phase-5-sidebar-panels` | **Depends on:** Phase 4
+
 **Goal:** Each sidebar panel becomes an independent Entity implementing Panel.
 
 ### Step 5.1: Convert FileTree
@@ -354,6 +453,8 @@ directly mutating `IDEApplication`.
 ---
 
 ## Phase 6: Create Sidebar (Left Dock) Entity
+
+> **Branch:** `fix/phase-6-sidebar-dock` | **Depends on:** Phase 5
 
 **Goal:** Sidebar becomes an Entity that holds panel entities and manages tab selection.
 
@@ -390,6 +491,8 @@ The left divider drag state (`is_dragging_left_divider`, `drag_start_x`,
 
 ## Phase 7: Create BottomDock Entity
 
+> **Branch:** `fix/phase-7-bottom-dock` | **Depends on:** Phase 6
+
 **Goal:** Same pattern as Sidebar but for the bottom panel area.
 
 ### Step 7.1: Create BottomDock entity
@@ -420,6 +523,8 @@ pub enum BottomDockEvent {
 ---
 
 ## Phase 8: Create EditorArea Entity
+
+> **Branch:** `fix/phase-8-editor-area` | **Depends on:** Phase 7
 
 **Goal:** Extract the main content area into its own entity with tab management.
 
@@ -453,6 +558,8 @@ impl Render for EditorArea { ... }
 ---
 
 ## Phase 9: Create Workspace Entity (Replace IDEApplication)
+
+> **Branch:** `fix/phase-9-workspace-entity` | **Depends on:** Phase 8
 
 **Goal:** Replace the monolithic `IDEApplication` with a `Workspace` that composes entities.
 
@@ -518,6 +625,8 @@ window.new_view(|cx| Workspace::new(cx))
 
 ## Phase 10: Add Action System
 
+> **Branch:** `fix/phase-10-action-system` | **Depends on:** Phase 9
+
 **Goal:** Define keyboard-driven actions following Zed's pattern.
 
 ### Step 10.1: Define core actions
@@ -549,6 +658,8 @@ impl Workspace {
 ---
 
 ## Phase 11: State Persistence Refactor
+
+> **Branch:** `fix/phase-11-persistence-refactor` | **Depends on:** Phase 10
 
 **Goal:** Each component serializes its own state; Workspace coordinates persistence.
 
@@ -590,7 +701,7 @@ impl Workspace {
 
 | Phase | Description | Tests Required | Risk |
 |-------|-------------|----------------|------|
-| **0** | Test infrastructure | ~15 tests | Low — additive only |
+| **0** | Test infrastructure | 22 tests ✅ | Low — additive only |
 | **1** | Theme global | ~3 tests | Low — isolated change |
 | **2** | StatusBar entity | ~3 tests | Low — simplest component |
 | **3** | MenuBar entity | ~3 tests | Low — minimal state |
@@ -643,10 +754,10 @@ src/
 
 ## Implementation Notes
 
-1. **Start with Phase 0** — Getting tests working before any refactoring is critical.
-   If GPUI 0.2.2 on crates.io doesn't expose test utilities, we'll need to either
-   use a path dependency to the Zed repo's gpui crate or write lightweight test
-   helpers ourselves.
+1. **Phase 0 is complete** — 22 unit tests cover state, themes, and drag logic.
+   GPUI 0.2.2's `test-support` feature is Linux-only (forces `wayland` + `x11`),
+   so render-level tests using `TestAppContext` are not yet available on Windows.
+   CI workflow runs on `windows-latest` via GitHub Actions.
 
 2. **One phase at a time** — Each phase should be a separate commit (or PR). Never
    leave the app in a broken state between phases.
@@ -659,4 +770,6 @@ src/
    direct field access to events and subscriptions.
 
 5. **GPUI version** — The sample uses gpui 0.2.2 from crates.io. Zed uses gpui from
-   its workspace. Some APIs may differ. Document any gaps encountered.
+   its workspace. Known gap: `test-support` feature in 0.2.2 unconditionally enables
+   `wayland`/`x11`, making `TestAppContext` unusable on Windows. Also, linking the
+   full test binary can OOM on Windows; use `cargo test --lib` instead of `cargo test`.
